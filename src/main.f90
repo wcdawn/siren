@@ -15,7 +15,8 @@ use transport_block, only : transport_block_power_iteration
 use transport_bigblock, only : transport_bigblock_power_iteration
 use output, only : output_open_file, output_close_file, output_write, &
   output_flux_csv, output_power_csv, output_phi_csv, output_transportxs_csv, &
-  output_matmap_csv, output_file_unit
+  output_matmap_csv, output_file_unit, &
+  output_angular_left_csv, output_angular_right_csv
 use power, only : power_calculate
 use analytic, only : analytic_error
 use exception_handler, only : exception_fatal, exception_summary
@@ -36,7 +37,7 @@ integer(ik) :: i
 character(1024) :: input_fname
 character(1024) :: fname_stub, &
   fname_flux, fname_phi, fname_power, fname_transportxs, fname_out, &
-  fname_analytic, fname_matmap
+  fname_analytic, fname_matmap, fname_angular_left, fname_angular_right
 character(10240) :: line
 type(XSLibrary) :: xs
 
@@ -69,6 +70,8 @@ fname_power = trim(adjustl(fname_stub)) // '_power.csv'
 fname_transportxs = trim(adjustl(fname_stub)) // '_transportxs.csv'
 fname_analytic = trim(adjustl(fname_stub)) // '_analytic.csv'
 fname_matmap = trim(adjustl(fname_stub)) // '_matmap.csv'
+fname_angular_left = trim(adjustl(fname_stub)) // '_angular_left.csv'
+fname_angular_right = trim(adjustl(fname_stub)) // '_angular_right.csv'
 
 call output_open_file(trim(adjustl(fname_out)))
 
@@ -238,6 +241,13 @@ do i = 1,xs%niso
 enddo
 call output_matmap_csv(trim(adjustl(fname_matmap)), nx, dx, mat_map, xs%niso, mat_name_list)
 deallocate(mat_name_list)
+
+if (pnorder /= 0) then
+  call output_write('writing ' // trim(adjustl(fname_angular_left)))
+  call output_angular_left_csv(fname_angular_left, nx, xs%ngroup, pnorder, dx, phi)
+  call output_write('writing ' // trim(adjustl(fname_angular_right)))
+  call output_angular_right_csv(fname_angular_right, nx, xs%ngroup, pnorder, dx, phi)
+endif
 
 call output_write('')
 call timer_stop('output')

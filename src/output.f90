@@ -9,7 +9,7 @@ private
 
 public :: output_open_file, output_close_file, output_write, &
   output_flux_csv, output_power_csv, output_phi_csv, output_transportxs_csv, &
-  output_matmap_csv, &
+  output_matmap_csv, output_angular_left_csv, output_angular_right_csv, &
   output_file_unit
 
 integer, parameter :: output_file_unit = 99
@@ -201,5 +201,87 @@ contains
 
     close(iounit)
   endsubroutine output_matmap_csv
+
+  subroutine output_angular_left_csv(fname, nx, ngroup, pnorder, dx, phi)
+    character(*), intent(in) :: fname
+    integer(ik), intent(in) :: nx, ngroup, pnorder
+    real(rk), intent(in) :: dx(:) ! (nx)
+    real(rk), intent(in) :: phi(:,:,:) ! (nx,ngroup,pnorder+1)
+    call output_angular_csv('left', fname, nx, ngroup, pnorder, dx, phi)
+  endsubroutine output_angular_left_csv
+
+  subroutine output_angular_right_csv(fname, nx, ngroup, pnorder, dx, phi)
+    character(*), intent(in) :: fname
+    integer(ik), intent(in) :: nx, ngroup, pnorder
+    real(rk), intent(in) :: dx(:) ! (nx)
+    real(rk), intent(in) :: phi(:,:,:) ! (nx,ngroup,pnorder+1)
+    call output_angular_csv('right', fname, nx, ngroup, pnorder, dx, phi)
+  endsubroutine output_angular_right_csv
+
+  subroutine output_angular_csv(edge, fname, nx, ngroup, pnorder, dx, phi)
+    use fileio, only : fileio_open_write
+    use legendre, only : legendre_eval
+    use exception_handler, only : 
+    character(*), intent(in) :: edge
+    character(*), intent(in) :: fname
+    integer(ik), intent(in) :: nx, ngroup, pnorder
+    real(rk), intent(in) :: dx(:) ! (nx)
+    real(rk), intent(in) :: phi(:,:,:) ! (nx,ngroup,pnorder+1)
+
+    integer(ik) :: i, g, n
+    real(rk) :: xmu, xflux
+
+    real(rk), allocatable :: phi_edge(:,:) ! (ngroup,pnorder+1)
+
+    integer(ik), parameter :: nmu = 1024_ik
+    real(rk), parameter :: dmu = 2.0_rk / (nmu-1_ik)
+
+    integer, parameter :: iounit = 17
+
+    allocate(phi_edge(ngroup,pnorder+1))
+    phi_edge = 0.0_rk
+    do n = 1,pnorder+1
+      do g = 1,ngroup
+        select case (edge)
+          case ('left')
+            phi_edge(g,n) = &
+              -(phi(2,g,n)-phi(1,g,n)) * dx(1) / (dx(1) + dx(2)) + phi(1,g,n)
+          case ('right')
+            phi_edge(g,n) = &
+              (phi(nx-1,g,n)-phi(nx,g,n)) * dx(nx) / (dx(nx) + dx(nx-1)) + phi(nx,g,n)
+          case default
+            stop 'UNKNOWN EDGE TYPE output_angular_csv'
+        endselect
+      enddo ! g = 1,ngroup
+    enddo ! n = 1,pnorder+1
+
+    ! normalization
+    phi_edge = phi_edge / sum(phi_edge(1,:))
+
+    call fileio_open_write(fname, iounit)
+
+    write(iounit, '(a)', advance='no') 'mu'
+    do g = 1,ngroup
+      write(iounit, '(a,a,i0)', advance='no') ',', 'flux_g', g
+    enddo ! g = 1,ngroup
+    write(iounit,*)
+
+    do i = 1,nmu
+      xmu = (i-1)*dmu - 1.0_rk
+      write(iounit,'(es23.16)', advance='no') xmu
+      do g = 1,ngroup
+        xflux = 0.0_rk
+        do n = 1,pnorder+1
+          ! TODO (2n+1)?
+          xflux = xflux + legendre_eval(n-1, xmu) * phi_edge(g,n)
+        enddo ! n = 1,pnorder+1
+        write(iounit, '(a,es23.16)', advance='no') ',', xflux
+      enddo ! g = 1,ngroup
+      write(iounit, *)
+    enddo ! i = 1,nmu
+
+    close(iounit)
+    deallocate(phi_edge)
+  endsubroutine output_angular_csv
 
 endmodule output
