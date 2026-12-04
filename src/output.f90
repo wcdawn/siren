@@ -272,7 +272,6 @@ contains
       do g = 1,ngroup
         xflux = 0.0_rk
         do n = 1,pnorder+1
-          ! TODO (2n+1)?
           xflux = xflux + legendre_eval(n-1, xmu) * phi_edge(g,n)
         enddo ! n = 1,pnorder+1
         write(iounit, '(a,es23.16)', advance='no') ',', xflux
