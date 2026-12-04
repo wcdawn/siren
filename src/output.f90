@@ -228,7 +228,7 @@ contains
     real(rk), intent(in) :: dx(:) ! (nx)
     real(rk), intent(in) :: phi(:,:,:) ! (nx,ngroup,pnorder+1)
 
-    integer(ik) :: i, g, n
+    integer(ik) :: i, g, n, idxn
     real(rk) :: xmu, xflux
 
     real(rk), allocatable :: phi_edge(:,:) ! (ngroup,pnorder+1)
@@ -272,7 +272,8 @@ contains
       do g = 1,ngroup
         xflux = 0.0_rk
         do n = 1,pnorder+1
-          xflux = xflux + legendre_eval(n-1, xmu) * phi_edge(g,n)
+          idxn = n-1
+          xflux = xflux + (2*idxn+1) * legendre_eval(idxn, xmu) * phi_edge(g,n)
         enddo ! n = 1,pnorder+1
         write(iounit, '(a,es23.16)', advance='no') ',', xflux
       enddo ! g = 1,ngroup
